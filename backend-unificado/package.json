@@ -1,0 +1,24 @@
+{
+  "name": "almacen-el-hueco-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API REST Almacén El Hueco - Pedidos, Créditos, Ventas, Geocodificación y más",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.12.0",
+    "multer": "^2.0.2"
+  }
+}
