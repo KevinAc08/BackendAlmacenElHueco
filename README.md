@@ -1,164 +1,150 @@
-# Backend — Almacén El Hueco (Medellín)
+# Backend — Productos, compras e indicadores
 
-Monolito Node.js + Express + MySQL 8 para el Sistema de Gestión de Compras, Inventario y Ventas.
+API REST en JavaScript (ES Modules), Node.js 20, Express y MySQL 8. Implementa las 42 operaciones asignadas en las specs `004`, `005`, `006`, `007` y `012`.
 
-## Módulos implementados (Specs 009, 010, 011, 012)
+## Requisitos y ejecución
 
-| Spec | Módulo | Endpoints | Historias |
-|------|--------|-----------|-----------|
-| 009 | Pedidos | 13 + 1 tarea programada | HU-67 a HU-79 |
-| 010 | Créditos y abonos | 16 | HU-80 a HU-94 |
-| 011 | Ventas | 10 | HU-95 a HU-103 |
-| 012 | Desempeño organizacional | 4 | HU-104 a HU-107 |
+1. Instala Node.js 20 o superior y MySQL 8.
+2. Desde esta carpeta ejecuta `database/schema.sql` y, si quieres datos de demostración, `database/seed.sql` en MySQL.
+3. Copia `.env.example` a `.env` y configura la base de datos, el secreto JWT y el origen CORS.
+4. En PowerShell ejecuta:
 
-**Total: 43 endpoints únicos**
+   ```powershell
+   npm install
+   npm run dev
+   ```
 
-## Estructura del repositorio
+El servidor escucha por defecto en `http://localhost:3000`; `GET /health` sirve para comprobar que inició. No se incluyen credenciales ni usuarios de prueba.
 
-```
-backend/
-├── src/
-│   ├── app.js              # Configuración Express, rutas y middleware de errores
-│   ├── server.js           # Punto de entrada, conexión DB e inicio del servidor
-│   ├── config/
-│   │   └── db.js           # Pool de conexiones MySQL (mysql2/promise)
-│   ├── middlewares/
-│   │   ├── auth.js         # Autenticación JWT (contrato con Spec 003)
-│   │   ├── permisos.js     # Autorización por permisos (requirePermission)
-│   │   ├── validacion.js   # Validación con express-validator
-│   │   └── errorHandler.js # Manejo centralizado de errores
-│   ├── modules/
-│   │   ├── pedidos/        # Spec 009 (13 endpoints)
-│   │   ├── creditos-abonos/# Spec 010 (16 endpoints)
-│   │   ├── ventas/         # Spec 011 (10 endpoints)
-│   │   └── desempeño/      # Spec 012 (4 endpoints)
-│   └── utils/
-│       ├── response.js     # Formato { ok, data, meta, error }
-│       └── codigo.js       # Generación de códigos consecutivos
-├── database/
-│   ├── schema.sql          # Esquema original (23 tablas, 31 RF)
-│   ├── seed.sql            # Datos de prueba
-│   └── CAMBIOS.md          # Documento único de cambios de esquema
-├── tests/
-│   ├── pedidos.test.js
-│   ├── ventas.test.js
-│   ├── creditos-abonos.test.js
-│   └── desempeño.test.js
-├── docs/postman/
-│   └── coleccion-almacen-el-hueco.postman_collection.json
-├── .env.example
-├── package.json
-└── README.md
-```
+## Autenticación
 
-## Formato de respuesta
+Salvo `GET /api/v1/catalogo`, las rutas requieren `Authorization: Bearer <JWT>`. El token debe estar firmado con `JWT_SECRET` y contener `id_usuario` (o `id`), el rol (`role` o `rol`) y, para usuarios que no sean Administrador, los permisos (`permissions` o `permisos`). Los indicadores se restringen al rol Administrador. El inicio de sesión y la emisión/revocación de JWT pertenecen al módulo de acceso, fuera de este alcance.
 
-Todas las respuestas siguen el sobre uniforme:
+El sobre JSON es `{ "ok": true, "data": ..., "meta": ..., "error": null }`; los errores incluyen `code`, `message` y `details`. Los listados aceptan `page` (1 por defecto) y `limit` (10 por defecto, máximo 100).
+
+Permisos esperados en los claims JWT:
+
+- Categorías: `categorias_crear`, `categorias_ver`, `categorias_editar`, `categorias_estado`, `categorias_eliminar`.
+- Productos: `productos_crear`, `productos_ver`, `productos_editar`, `productos_estado`, `productos_eliminar`, `productos_ajustar`, `productos_imagenes`, `productos_ver_costos`.
+- Proveedores: `proveedores_crear`, `proveedores_ver`, `proveedores_editar`, `proveedores_estado`, `proveedores_eliminar`.
+- Compras: `compras_crear`, `compras_ver`, `compras_anular`.
+
+## Rutas implementadas
+
+### Categorías — 10
+
+| Método | Ruta |
+|---|---|
+| POST | `/api/v1/categorias` |
+| GET | `/api/v1/categorias` |
+| GET | `/api/v1/categorias/buscar?q=...` |
+| GET | `/api/v1/categorias/:id` |
+| PATCH | `/api/v1/categorias/:id` |
+| PUT | `/api/v1/categorias/:id` |
+| GET | `/api/v1/categorias/:id/historial` |
+| POST | `/api/v1/categorias/:id/historial/:historyId/restauracion` |
+| DELETE | `/api/v1/categorias/:id` |
+| PATCH | `/api/v1/categorias/:id/estado` |
+
+### Productos y existencias — 14
+
+| Método | Ruta |
+|---|---|
+| POST | `/api/v1/productos` |
+| POST | `/api/v1/productos/:id/imagenes` |
+| PUT | `/api/v1/productos/:id` |
+| PATCH | `/api/v1/productos/:id/estado` |
+| GET | `/api/v1/productos/sin-ventas?meses=6` |
+| GET | `/api/v1/productos` |
+| GET | `/api/v1/productos/buscar?q=...` |
+| GET | `/api/v1/productos/:id` |
+| GET | `/api/v1/productos/:id/comportamiento?desde=YYYY-MM-DD&hasta=YYYY-MM-DD` |
+| DELETE | `/api/v1/productos/:id` |
+| GET | `/api/v1/productos/existencias-bajas` |
+| POST | `/api/v1/productos/:id/ajustes` |
+| GET | `/api/v1/productos/:id/movimientos` |
+| GET | `/api/v1/catalogo?categoria=&talla=&color=&q=` |
+
+### Proveedores — 7
+
+| Método | Ruta |
+|---|---|
+| POST | `/api/v1/proveedores` |
+| GET | `/api/v1/proveedores` |
+| GET | `/api/v1/proveedores/buscar?q=...` |
+| GET | `/api/v1/proveedores/:id` |
+| PUT | `/api/v1/proveedores/:id` |
+| PATCH | `/api/v1/proveedores/:id/estado` |
+| DELETE | `/api/v1/proveedores/:id` |
+
+### Compras — 7
+
+| Método | Ruta |
+|---|---|
+| POST | `/api/v1/compras` |
+| GET | `/api/v1/compras` |
+| GET | `/api/v1/compras/buscar?q=...` |
+| GET | `/api/v1/compras/:id` |
+| PATCH | `/api/v1/compras/:id/anulacion` |
+| GET | `/api/v1/compras/:id/pdf` |
+| GET | `/api/v1/reportes/compras?mes=YYYY-MM&formato=pdf` |
+
+### Desempeño — 4
+
+| Método | Ruta |
+|---|---|
+| GET | `/api/v1/indicadores/ventas-comparativo?periodos=2026-10,2026-11&vendedor=` |
+| GET | `/api/v1/indicadores/pareto-productos?desde=&hasta=&vendedor=&formato=pdf` |
+| GET | `/api/v1/indicadores/ventas-categoria?desde=&hasta=` |
+| GET | `/api/v1/indicadores/compras-ganancias?mes=YYYY-MM` |
+
+Las rutas `/buscar` separan el caso de uso de búsqueda del listado para que la entrega tenga las 42 operaciones solicitadas; los listados también admiten `q`.
+
+## Ejemplos de cuerpo
 
 ```json
+POST /api/v1/categorias
+{ "nombre": "Jeans", "descripcion": "Pantalones", "id_categoria_padre": 1 }
+```
+
+```json
+POST /api/v1/productos
 {
-  "ok": true,
-  "data": { ... },
-  "meta": { "page": 1, "limit": 10, "total": 100 },
-  "error": null
+  "codigo": "JSD-2045-30-AZ",
+  "nombre": "Jean slim dama",
+  "id_categoria": 1,
+  "talla": "30",
+  "color": "azul",
+  "costo": 40000,
+  "stock": 12,
+  "stock_minimo": 5
 }
 ```
 
-Códigos HTTP: 200, 201, 204, 400, 401, 403, 404, 409, 422, 500.
-
-## Endpoints por módulo
-
-### 009 — Pedidos (HU-67 a HU-79)
-
-| Método | Ruta | Historia |
-|--------|------|----------|
-| POST | `/api/v1/pedidos` | HU-67 |
-| POST | `/api/v1/clientes/me/pedidos` | HU-68 |
-| POST | `/api/v1/pedidos/:id/productos` | HU-69 |
-| DELETE | `/api/v1/pedidos/:id/productos/:idProducto` | HU-70 |
-| PATCH | `/api/v1/pedidos/:id/estado` | HU-71 |
-| GET | `/api/v1/pedidos` | HU-72, HU-73 |
-| GET | `/api/v1/clientes/me/pedidos` | HU-72 |
-| GET | `/api/v1/pedidos/:id` | HU-74 |
-| PATCH | `/api/v1/pedidos/:id/anulacion` | HU-75 |
-| GET | `/api/v1/pedidos/:id/pdf` | HU-76 (501) |
-| GET | `/api/v1/pedidos/por-vencer?horas=2` | HU-77 |
-| PATCH | `/api/v1/pedidos/:id/envio` | HU-78 |
-| GET | `/api/v1/reportes/pedidos` | HU-79 (501) |
-| POST | `/api/v1/pedidos/vencidos/ejecutar-anulacion` | HU-77 (tarea) |
-
-### 010 — Créditos y abonos (HU-80 a HU-94)
-
-| Método | Ruta | Historia |
-|--------|------|----------|
-| POST | `/api/v1/creditos` | HU-80 |
-| GET | `/api/v1/creditos` | HU-81, HU-82 |
-| GET | `/api/v1/creditos/:id` | HU-83 |
-| PATCH | `/api/v1/creditos/:id/estado` | HU-84 |
-| PATCH | `/api/v1/creditos/:id/anulacion` | HU-85 |
-| GET | `/api/v1/clientes/me/creditos` | HU-86 |
-| POST | `/api/v1/pedidos/:id/abonos` | HU-87 |
-| POST | `/api/v1/clientes/me/pedidos/:id/abonos` | HU-88 |
-| PATCH | `/api/v1/abonos/:id/verificacion` | HU-88 |
-| GET | `/api/v1/abonos` | HU-89, HU-90 |
-| GET | `/api/v1/clientes/me/abonos` | HU-89 |
-| GET | `/api/v1/abonos/:id` | HU-91 |
-| PATCH | `/api/v1/abonos/:id/anulacion` | HU-92 |
-| GET | `/api/v1/abonos/:id/pdf` | HU-93 (501) |
-| GET | `/api/v1/creditos/por-vencer?dias=5` | HU-94 |
-| POST | `/api/v1/creditos/:id/recordatorio` | HU-94 |
-
-### 011 — Ventas (HU-95 a HU-103)
-
-| Método | Ruta | Historia |
-|--------|------|----------|
-| POST | `/api/v1/ventas` | HU-95 |
-| PATCH | `/api/v1/ventas/:id/confirmacion` | HU-95 |
-| GET | `/api/v1/ventas/:id/comprobante.pdf` | HU-95 (501) |
-| POST | `/api/v1/ventas/:id/productos` | HU-96 |
-| DELETE | `/api/v1/ventas/:id/productos/:idProducto` | HU-97 |
-| GET | `/api/v1/ventas` | HU-98, HU-99 |
-| GET | `/api/v1/reportes/ventas` | HU-100, HU-102 (501) |
-| PATCH | `/api/v1/ventas/:id/anulacion` | HU-101 |
-| GET | `/api/v1/ventas/:id` | HU-102 |
-| POST | `/api/v1/pedidos/:id/venta` | HU-103 |
-
-### 012 — Desempeño organizacional (HU-104 a HU-107)
-
-| Método | Ruta | Historia |
-|--------|------|----------|
-| GET | `/api/v1/indicadores/ventas-comparativo` | HU-104 |
-| GET | `/api/v1/indicadores/pareto-productos` | HU-105 |
-| GET | `/api/v1/indicadores/ventas-categoria` | HU-106 |
-| GET | `/api/v1/indicadores/compras-ganancias` | HU-107 |
-
-## Decisiones pendientes (TBD)
-
-| ID | Qué falta | Impacto |
-|----|-----------|---------|
-| TBD-02 | Mecanismo de notificaciones al correo | PDF, notificaciones y recordatorios no se envían por correo real |
-| TBD-03 / TBD-04 | Régimen tributario e IVA aplicable | `iva` calculado con 19% fijo pendiente de definición |
-| TBD-07 | Cupo máximo, intereses de mora | `tasa_interes_mora` sin lógica de cálculo |
-| FR-026 | Tiempo máximo pedido pagado sin recoger; quién paga el flete | Afecta lógica de envío y anulación automática |
-
-## Instalación y ejecución
-
-```bash
-cd backend
-cp .env.example .env
-# Editar .env con credenciales de MySQL
-npm install
-npm start
+```json
+POST /api/v1/compras
+{
+  "id_proveedor": 1,
+  "metodo_pago": "transferencia",
+  "fecha_compra": "2026-11-29",
+  "productos": [
+    { "id_producto": 1, "cantidad": 4, "costo_unitario": 40000 }
+  ]
+}
 ```
+
+Los archivos de producto se envían como `multipart/form-data` en el campo `imagen`; se admiten JPG, PNG y WEBP de hasta 2 MB, máximo cinco imágenes por producto. El endpoint de creación de proveedor exige `acepta_tratamiento_datos: true`.
+
+## Integración pendiente con los demás compañeros
+
+- La base `schema.sql` contiene tablas de estos módulos y una tabla mínima de lectura `ventas`/`venta_detalles` para los indicadores. Al integrar el módulo de ventas, unifica esos esquemas en lugar de ejecutar dos definiciones incompatibles.
+- Los indicadores excluyen ventas anuladas y las compras/ganancias excluyen compras anuladas. La rotación utiliza el promedio de existencias registrado en movimientos del periodo; si no existen movimientos, usa la existencia actual como referencia.
+- Configura las cuentas y tokens usando el módulo de acceso; no hay bypass de autenticación ni secretos por defecto.
 
 ## Pruebas
 
-```bash
+```powershell
 npm test
 ```
 
-Requiere Jest + Supertest (pendiente de instalar como devDependencies) y base de datos MySQL con seed ejecutado.
-
-## Integración con módulos compañeros
-
-Los módulos 003 (acceso), 005 (productos), 007 (compras) y 008 (clientes) son dependencias externas. Sus contratos están documentados en cada `plan.md`. No se implementan en este backend.
+Las pruebas unitarias cubren cálculo de precios, costos promedio, validación de paginación y estructura PDF. Para probar endpoints con MySQL se debe cargar el esquema, configurar `.env` y usar un JWT emitido por el módulo de acceso.
